@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>Student Manager — Insert & Update</title>
+    <style>
+        :root{
+          --bg: #0b1220;
+          --card: #0f172a;
+          --muted: #94a3b8;
+          --text: #e5e7eb;
+          --primary: #37b662;
+          --primary-2: #2ea054;
+          --danger: #ef4444;
+          --ring: #60a5fa;
+          --border: #1e293b;
+          --shadow: 0 10px 25px rgba(0,0,0,.35);
+        }
+        @media (prefers-color-scheme: light) {
+          :root{
+            --bg: #f6f7fb;
+            --card: #ffffff;
+            --muted: #64748b;
+            --text: #0f172a;
+            --primary: #2563eb;
+            --primary-2: #1d4ed8;
+            --danger: #dc2626;
+            --ring: #2563eb;
+            --border: #e5e7eb;
+            --shadow: 0 8px 18px rgba(10,10,20,.08);
+          }
+        }
+
+        *{ box-sizing: border-box }
+        html,body{ height:100% }
+        body{
+          margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto;
+          background: radial-gradient(1200px 600px at 20% -10%, rgba(55,182,98,.25), transparent 60%),
+                      radial-gradient(900px 500px at 100% 0%, rgba(56,189,248,.17), transparent 50%),
+                      var(--bg);
+          color: var(--text);
+          padding: 32px 16px 48px;
+        }
+        .container{
+          max-width: 980px; margin: 0 auto;
+        }
+        .header{
+          display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px;
+        }
+        .brand{ display:flex; align-items:center; gap:12px; }
+        .logo {
+          width: 65px;
+          height: 65px;
+          border-radius: 12px;
+          background: linear-gradient(145deg, var(--primary), var(--primary-2));
+          display: grid;
+          place-items: center;
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.3);
+          overflow: hidden;
+        }
+        .logo:hover img {
+          width: 80%;
+          height: 80%;
+          object-fit: contain;
+          display: block;
+          transform: scale(1.05) rotate(2deg);
+          transition: transform 0.25s ease;
+        }
+        .title{
+          margin:0; font-size: clamp(20px, 2vw, 26px); line-height:1.1;
+        }
+        .subtitle{
+          margin:2px 0 0; color: var(--muted); font-size:14px;
+        }
+
+        .grid{
+          display:grid;
+          grid-template-columns: repeat(12, 1fr);
+          gap: 16px;
+        }
+        .card{
+          grid-column: span 6;
+          background: var(--card); border:1px solid var(--border); border-radius:16px; padding:18px;
+          box-shadow: var(--shadow);
+        }
+        @media (max-width: 900px){ .card{ grid-column: span 12; } }
+
+        .card h3{
+          margin:0 0 12px; font-size: 18px;
+          display:flex; align-items:center; gap:10px;
+        }
+        .hint{ color: var(--muted); font-size: 12.5px; margin: -4px 0 12px; }
+
+        .row{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media (max-width: 640px){ .row{ grid-template-columns: 1fr; } }
+
+        label{ display:block; font-weight:600; margin: 8px 0 6px; }
+        input{
+          width:100%; padding: 10px 12px; border-radius:10px; outline: none;
+          background: transparent; color:var(--text);
+          border:1px solid var(--border);
+          transition: box-shadow .15s ease, border-color .15s ease, background .15s ease;
+        }
+        input::placeholder{ color: #9aa6b2; }
+        input:focus{
+          border-color: var(--ring);
+          box-shadow: 0 0 0 3px rgba(37,99,235,.25);
+          background: rgba(99,102,241,.05);
+        }
+
+        .actions{ display:flex; gap:10px; margin-top: 12px; flex-wrap: wrap; }
+        button{
+          padding: 10px 14px; border: none; border-radius: 10px; cursor: pointer;
+          font-weight:600; transition: transform .05s ease, filter .15s ease, opacity .15s ease;
+        }
+        button:active{ transform: translateY(1px) }
+        .primary{ background: var(--primary); color: #fff; }
+        .primary:hover{ filter: brightness(.95) }
+        .ghost{ background: transparent; border: 1px dashed var(--border); color: var(--muted); }
+        .ghost:hover{ background: rgba(148,163,184,.08) }
+
+        .log-card{ grid-column: span 12; }
+        .log{
+          white-space: pre-wrap; background: #0b1020; color: #c7d2fe;
+          padding: 14px; border-radius: 14px; border: 1px solid #1f2a44; min-height: 120px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+        }
+
+        /* toast */
+        .toast{
+          position: fixed; right: 18px; bottom: 18px; display:flex; gap:10px; align-items:center;
+          padding: 12px 14px; border-radius: 12px; box-shadow: var(--shadow);
+          color: #032c15; background: #d1fae5; border: 1px solid #a7f3d0;
+          opacity: 0; transform: translateY(10px); pointer-events:none;
+          transition: opacity .2s ease, transform .2s ease;
+          max-width: 70vw;
+        }
+        .toast.error{ background:#fee2e2; border-color:#fecaca; color:#3b0d0d; }
+        .toast.show{ opacity: 1; transform: translateY(0); pointer-events:auto; }
+        .spinner{
+          width:14px; height:14px; border:2px solid #0000; border-top-color: currentColor;
+          border-radius:50%; animation: spin .7s linear infinite;
+        }
+        @keyframes spin{ to{ transform: rotate(360deg) } }
+
+        .badge{
+          display:inline-flex; align-items:center; gap:6px; padding: 6px 10px;
+          background: rgba(148,163,184,.12); border:1px solid var(--border);
+          border-radius: 999px; font-size: 12px; color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header class="header">
+        <div class="brand">
+            <div class="logo">
+                <img src="assets/FPT_Software_Logo.png" alt="Logo">
+            </div>
+            <div>
+                <h1 class="title">FPT_Student Manager</h1>
+                <p class="subtitle">Insert & Update</p>
+            </div>
+        </div>
+        <span class="badge" id="status-badge">API: <strong style="color:var(--text); margin-left:4px;">Ready</strong></span>
+    </header>
+
+    <section class="grid">
+        <!-- INSERT -->
+        <article class="card">
+            <h3>Insert student</h3>
+            <p class="hint">Tạo mới sinh viên với <em>ID, Name, Year of Birth, Major</em>.</p>
+            <div class="row">
+                <div>
+                    <label for="ins-id">ID</label>
+                    <input id="ins-id" placeholder="S001" autocomplete="off" required>
+                </div>
+                <div>
+                    <label for="ins-name">Name</label>
+                    <input id="ins-name" placeholder="Nguyen Van A" autocomplete="off" required>
+                </div>
+            </div>
+            <div class="row">
+                <div>
+                    <label for="ins-yob">Year of Birth</label>
+                    <input id="ins-yob" type="number" inputmode="numeric" placeholder="2001" min="1900" max="2100" required>
+                </div>
+                <div>
+                    <label for="ins-major">Major</label>
+                    <input id="ins-major" placeholder="Computer Science" required>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="primary" id="btn-insert" onclick="insert()">Insert</button>
+                <button class="ghost" onclick="clearInsert()">Clear</button>
+            </div>
+        </article>
+
+        <!-- UPDATE -->
+        <article class="card">
+            <h3>Update student</h3>
+            <p class="hint">Cập nhật theo <em>ID</em>. Chỉ thay đổi <em>Name</em> và/hoặc <em>Year of Birth</em>.</p>
+            <div class="row">
+                <div>
+                    <label for="upd-id">ID (Path)</label>
+                    <input id="upd-id" placeholder="S001" autocomplete="off" required>
+                </div>
+                <div>
+                    <label for="upd-name">Name (optional)</label>
+                    <input id="upd-name" placeholder="Để trống nếu giữ nguyên" autocomplete="off">
+                </div>
+            </div>
+            <div class="row">
+                <div>
+                    <label for="upd-yob">Year of Birth (optional)</label>
+                    <input id="upd-yob" type="number" inputmode="numeric" min="1900" max="2100" placeholder="">
+                </div>
+                <div></div>
+            </div>
+            <div class="actions">
+                <button class="primary" id="btn-update" onclick="update()">Update</button>
+                <button class="ghost" onclick="clearUpdate()">Clear</button>
+            </div>
+        </article>
+
+        <!-- LOGS -->
+        <article class="card log-card">
+            <h3>Logs</h3>
+            <div class="log" id="log"></div>
+        </article>
+    </section>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite">
+    <div id="toast-spinner" class="spinner" style="display:none"></div>
+    <div id="toast-text">Ready</div>
+</div>
+
+<script>
+    const log = (msg) => {
+      const el = document.getElementById('log');
+      el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + el.textContent;
+    };
+
+    const toast = {
+      el: document.getElementById('toast'),
+      text: document.getElementById('toast-text'),
+      spinner: document.getElementById('toast-spinner'),
+      show(message, {error=false, loading=false, timeout=2200} = {}) {
+        this.text.textContent = message;
+        this.el.classList.toggle('error', !!error);
+        this.spinner.style.display = loading ? 'inline-block' : 'none';
+        this.el.classList.add('show');
+        if (!loading) {
+          clearTimeout(this._t); this._t = setTimeout(()=> this.hide(), timeout);
+        }
+      },
+      hide(){ this.el.classList.remove('show'); }
+    };
+
+    const setBusy = (btn, busy=true) => {
+      btn.disabled = busy;
+      btn.style.opacity = busy ? .7 : 1;
+    };
+
+    async function insert() {
+      const id = document.getElementById('ins-id').value.trim();
+      const name = document.getElementById('ins-name').value.trim();
+      const yobStr = document.getElementById('ins-yob').value.trim();
+      const major = document.getElementById('ins-major').value.trim();
+      const yob = Number(yobStr);
+
+      if(!id || !name || !major || !yobStr){ toast.show('Vui lòng nhập đủ thông tin.', {error:true}); return; }
+      if(isNaN(yob) || yob < 1900 || yob > 2100){ toast.show('Năm sinh phải trong khoảng 1900–2100.', {error:true}); return; }
+
+      const btn = document.getElementById('btn-insert');
+      setBusy(btn,true); toast.show('Đang insert...', {loading:true});
+      try {
+        const res = await fetch('/api/students', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name, yearOfBirth: yob, major })
+        });
+        const dataTxt = await res.text();
+        if (!res.ok) throw new Error(tryParseErr(dataTxt));
+        log('Inserted: ' + dataTxt);
+        toast.show('Insert thành công!');
+      } catch (e) {
+        log('Insert error: ' + e.message);
+        toast.show(e.message, {error:true});
+      } finally {
+        setBusy(btn,false); toast.hide();
+      }
+    }
+
+    function clearInsert() {
+      ['ins-id','ins-name','ins-yob','ins-major'].forEach(id => document.getElementById(id).value='');
+    }
+
+    async function update() {
+      const id = document.getElementById('upd-id').value.trim();
+      const name = document.getElementById('upd-name').value.trim();
+      const yobStr = document.getElementById('upd-yob').value.trim();
+
+      if(!id){ toast.show('Vui lòng nhập ID.', {error:true}); return; }
+      if(yobStr){
+        const y = Number(yobStr);
+        if(isNaN(y) || y < 1900 || y > 2100){ toast.show('Năm sinh phải trong khoảng 1900–2100.', {error:true}); return; }
+      }
+
+      const btn = document.getElementById('btn-update');
+      setBusy(btn,true); toast.show('Đang update...', {loading:true});
+      try {
+        const res = await fetch(`/api/students/${encodeURIComponent(id)}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name || null,
+            yearOfBirth: yobStr ? Number(yobStr) : null
+          })
+        });
+        const dataTxt = await res.text();
+        if (res.status === 404){ log('Update: Not Found'); toast.show('Không tìm thấy ID.', {error:true}); return; }
+        if (!res.ok) throw new Error(tryParseErr(dataTxt));
+        log('Updated: ' + dataTxt);
+        toast.show('Update thành công!');
+      } catch (e) {
+        log('Update error: ' + e.message);
+        toast.show(e.message, {error:true});
+      } finally {
+        setBusy(btn,false); toast.hide();
+      }
+    }
+
+    function clearUpdate() {
+      ['upd-id','upd-name','upd-yob'].forEach(id => document.getElementById(id).value='');
+    }
+
+    function tryParseErr(txt){
+      try{ const obj = JSON.parse(txt); return obj.error || txt; }catch{ return txt || 'Unknown error'; }
+    }
+</script>
+</body>
+</html>
