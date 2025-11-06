@@ -12,6 +12,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.net.URLDecoder;
+import java.util.stream.Collectors;
+import java.util.List;
+import java.util.HashMap;
+
 
 public class StudentApiServer {
 
@@ -73,6 +78,68 @@ public class StudentApiServer {
                     )));
                     return;
                 }
+                // ======= SEARCH (GET) =======
+                // GET /api/students?id=S001  → trả 1 record
+                // GET /api/students?name=an  → trả { "names": ["An","An Nguyen", ...] }
+                if ("GET".equalsIgnoreCase(method) && path.equals("/api/students")) {
+                    Map<String, String> qp = queryParams(uri);
+                    String id = qp.get("id");
+                    String name = qp.get("name");
+
+                    if (id != null && !id.isBlank()) {
+                        Optional<Student> opt = repo.findById(id);
+                        if (opt.isEmpty()) {
+                            respondJson(ex, 404, JsonUtil.toJson(Map.of("error","Not Found")));
+                            return;
+                        }
+                        Student s = opt.get();
+                        respondJson(ex, 200, JsonUtil.toJson(Map.of(
+                                "id", s.getId(),
+                                "name", s.getName(),
+                                "yearOfBirth", s.getYearOfBirth(),
+                                "major", s.getMajor()
+                        )));
+                        return;
+                    }
+
+                    if (name != null && !name.isBlank()) {
+                        var names = repo.searchNamesContains(name);
+                        String arr = jsonArrayOfStrings(names);
+                        String json = "{\"names\":" + arr + "}";
+                        respondJson(ex, 200, json);
+                        return;
+                    }
+
+                    respondJson(ex, 400, JsonUtil.toJson(Map.of("error","Thiếu tham số id hoặc name")));
+                    return;
+                }
+
+                // ======= DELETE =======
+                // 1) DELETE /api/students/{id} → xóa 1 record
+                if ("DELETE".equalsIgnoreCase(method) && path.startsWith("/api/students/")) {
+                    String id = path.substring("/api/students/".length());
+                    boolean ok = repo.deleteById(id);
+                    if (!ok) {
+                        respondJson(ex, 404, JsonUtil.toJson(Map.of("error","Not Found")));
+                        return;
+                    }
+                    respondJson(ex, 200, JsonUtil.toJson(Map.of("deleted", true, "id", id)));
+                    return;
+                }
+
+                // 2) DELETE /api/students?major=IT → xóa theo Ngành (bulk)
+                if ("DELETE".equalsIgnoreCase(method) && path.equals("/api/students")) {
+                    Map<String, String> qp = queryParams(uri);
+                    String major = qp.get("major");
+                    if (major == null || major.isBlank()) {
+                        respondJson(ex, 400, JsonUtil.toJson(Map.of("error","Thiếu tham số major")));
+                        return;
+                    }
+                    int n = repo.deleteByMajor(major);
+                    respondJson(ex, 200, JsonUtil.toJson(Map.of("deletedCount", n, "major", major)));
+                    return;
+                }
+
                 respondJson(ex, 405, JsonUtil.toJson(Map.of("error","Method/Path not allowed")));
             } catch (IllegalArgumentException iae) {
                 respondJson(ex, 400, JsonUtil.toJson(Map.of("error", iae.getMessage())));
@@ -119,4 +186,27 @@ public class StudentApiServer {
         ex.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
         respond(ex, code, json);
     }
+
+    private static Map<String, String> queryParams(URI uri) {
+        String q = uri.getRawQuery();
+        Map<String, String> map = new HashMap<>();
+        if (q == null || q.isEmpty()) return map;
+        for (String pair : q.split("&")) {
+            int idx = pair.indexOf('=');
+            String k = idx > 0 ? URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8) : pair;
+            String v = (idx > 0 && pair.length() > idx + 1)
+                    ? URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8)
+                    : "";
+            map.put(k, v);
+        }
+        return map;
+    }
+
+    private static String jsonArrayOfStrings(List<String> list) {
+        String body = list.stream()
+                .map(s -> "\"" + s.replace("\"", "\\\"") + "\"")
+                .collect(Collectors.joining(","));
+        return "[" + body + "]";
+    }
+
 }

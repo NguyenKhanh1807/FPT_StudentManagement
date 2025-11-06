@@ -36,4 +36,35 @@ public class StudentRepository {
     private void validateYear(int y) {
         if (y < 1900 || y > 2100) throw new IllegalArgumentException("Năm sinh không hợp lệ");
     }
+
+    public synchronized boolean deleteById(String id) {
+        if (id == null || id.isBlank()) return false;
+        return byId.remove(id.trim()) != null;
+    }
+
+    public synchronized int deleteByMajor(String major) {
+        if (major == null || major.isBlank())
+            throw new IllegalArgumentException("Tên ngành không hợp lệ");
+        String q = major.trim().toLowerCase(Locale.ROOT);
+        int before = byId.size();
+        byId.entrySet().removeIf(e ->
+                e.getValue().getMajor() != null &&
+                        e.getValue().getMajor().trim().toLowerCase(Locale.ROOT).equals(q)
+        );
+        return before - byId.size();
+    }
+
+    /** Trả về danh sách tên (distinct) có chứa 'name' (không phân biệt hoa thường) */
+    public List<String> searchNamesContains(String name) {
+        if (name == null || name.isBlank()) return List.of();
+        String q = name.trim().toLowerCase(Locale.ROOT);
+        return byId.values().stream()
+                .map(Student::getName)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> s.toLowerCase(Locale.ROOT).contains(q))
+                .distinct()
+                .sorted()
+                .toList();
+    }
 }

@@ -224,6 +224,44 @@
             </div>
         </article>
 
+        <!-- Search -->
+        <div class="card">
+            <h3>Search</h3>
+            <div class="row">
+                <div>
+                    <label>By ID</label>
+                    <input id="search-id" placeholder="S001">
+                </div>
+                <div>
+                    <label>By Name (contains)</label>
+                    <input id="search-name" placeholder="an">
+                </div>
+            </div>
+            <div style="margin-top:12px">
+                <button class="primary" onclick="search()">Search</button>
+                <button class="ghost" onclick="clearSearch()">Clear</button>
+            </div>
+        </div>
+
+        <!-- Delete -->
+        <div class="card">
+            <h3>Delete</h3>
+            <div class="row">
+                <div>
+                    <label>By ID</label>
+                    <input id="del-id" placeholder="S001">
+                </div>
+                <div>
+                    <label>By Major (bulk)</label>
+                    <input id="del-major" placeholder="Computer Science">
+                </div>
+            </div>
+            <div style="margin-top:12px">
+                <button class="primary" onclick="deleteById()">Delete by ID</button>
+                <button class="ghost" onclick="deleteByMajor()">Delete by Major</button>
+            </div>
+        </div>
+
         <!-- LOGS -->
         <article class="card log-card">
             <h3>Logs</h3>
@@ -338,6 +376,77 @@
 
     function tryParseErr(txt){
       try{ const obj = JSON.parse(txt); return obj.error || txt; }catch{ return txt || 'Unknown error'; }
+    }
+
+    async function search() {
+      const id = document.getElementById('search-id').value.trim();
+      const name = document.getElementById('search-name').value.trim();
+
+      try {
+        let url = '/api/students';
+        if (id) url += `?id=${encodeURIComponent(id)}`;
+        else if (name) url += `?name=${encodeURIComponent(name)}`;
+        else { log('Search: cần nhập ID hoặc Name'); return; }
+
+        const res = await fetch(url);
+        const text = await res.text();
+
+        if (!res.ok) {
+          const err = safeParseJson(text)?.error || text;
+          log('Search error: ' + err);
+          return;
+        }
+
+        const data = safeParseJson(text);
+        if (id) {
+          log('Search by ID → ' + JSON.stringify(data));
+        } else {
+          log('Search by Name → ' + (data?.names?.join(', ') || '[]'));
+        }
+      } catch (e) {
+        log('Search error: ' + e.message);
+      }
+    }
+    function clearSearch() {
+      ['search-id','search-name'].forEach(i => document.getElementById(i).value='');
+    }
+
+    async function deleteById() {
+      const id = document.getElementById('del-id').value.trim();
+      if (!id) { log('Delete: cần ID'); return; }
+      try {
+        const res = await fetch(`/api/students/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const text = await res.text();
+        if (!res.ok) {
+          const err = safeParseJson(text)?.error || text;
+          log('Delete by ID error: ' + err);
+          return;
+        }
+        log('Delete by ID → ' + text);
+      } catch (e) {
+        log('Delete by ID error: ' + e.message);
+      }
+    }
+
+    async function deleteByMajor() {
+      const major = document.getElementById('del-major').value.trim();
+      if (!major) { log('Delete: cần Major'); return; }
+      try {
+        const res = await fetch(`/api/students?major=${encodeURIComponent(major)}`, { method: 'DELETE' });
+        const text = await res.text();
+        if (!res.ok) {
+          const err = safeParseJson(text)?.error || text;
+          log('Delete by Major error: ' + err);
+          return;
+        }
+        log('Delete by Major → ' + text);
+      } catch (e) {
+        log('Delete by Major error: ' + e.message);
+      }
+    }
+
+    function safeParseJson(s) {
+      try { return JSON.parse(s); } catch { return null; }
     }
 </script>
 </body>
